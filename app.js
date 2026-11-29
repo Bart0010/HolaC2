@@ -265,8 +265,7 @@ function startSession(mode) {
   const title = getRoute().path === 'review' ? 'Powtórki' : chapters[list[0].chapter].title;
   const selected = shuffle(list).slice(0,length);
   session = { mode, dir, title, questions: selected.map(entry => createQuestion(entry, mode, dir, list)), index: 0, results: [], revealed: false, response: null, source: list, length: selected.length };
-  renderSession();
-  window.scrollTo(0,0);
+  renderSession({ scrollToStart: true });
 }
 
 function startGrammar(index) {
@@ -286,15 +285,15 @@ const sessionNames = { flash: 'Fiszki', quiz: 'Test wyboru', write: 'Przypomnij 
 
 function renderFlashCard(s, q, promptLang, answerLang, ratedCount) {
   const rating = s.results[s.index]?.status;
-  return `<div class="flash-navigation" role="group" aria-label="Nawigacja fiszek">
-    <button class="btn secondary" data-action="flash-prev" aria-keyshortcuts="ArrowLeft" ${s.index === 0 ? 'disabled' : ''}><span aria-hidden="true">←</span> Poprzednia</button>
-    <button class="btn secondary" data-action="flash-next" aria-keyshortcuts="ArrowRight" ${s.index === s.questions.length - 1 ? 'disabled' : ''}>Następna <span aria-hidden="true">→</span></button>
+  return `<div class="flash-card-layout">
+    <button class="btn flash-arrow flash-prev" type="button" data-action="flash-prev" aria-label="Poprzednia fiszka" aria-keyshortcuts="ArrowLeft" ${s.index === 0 ? 'disabled' : ''}><span aria-hidden="true">←</span></button>
+    <button class="prompt-card flip" type="button" data-action="flip" aria-label="${s.revealed ? 'Ukryj tłumaczenie' : 'Pokaż tłumaczenie'}" aria-describedby="flash-position flash-prompt${s.revealed ? ' flash-answer' : ''}">
+      <span class="card-tag">${promptLang === 'es' ? 'Hiszpański' : 'Polski'}</span>
+      <span class="prompt-text" id="flash-prompt" lang="${promptLang}">${esc(q.prompt)}</span>
+      ${s.revealed ? `<span class="answer-text" id="flash-answer" lang="${answerLang}">${esc(q.answer)}</span>` : '<span class="card-hint">Dotknij karty, aby zobaczyć tłumaczenie</span>'}
+    </button>
+    <button class="btn flash-arrow flash-next" type="button" data-action="flash-next" aria-label="Następna fiszka" aria-keyshortcuts="ArrowRight" ${s.index === s.questions.length - 1 ? 'disabled' : ''}><span aria-hidden="true">→</span></button>
   </div>
-  <button class="prompt-card flip" data-action="flip" aria-label="${s.revealed ? 'Ukryj tłumaczenie' : 'Pokaż tłumaczenie'}" aria-describedby="flash-position flash-prompt${s.revealed ? ' flash-answer' : ''}">
-    <span class="card-tag">${promptLang === 'es' ? 'Hiszpański' : 'Polski'}</span>
-    <span class="prompt-text" id="flash-prompt" lang="${promptLang}">${esc(q.prompt)}</span>
-    ${s.revealed ? `<span class="answer-text" id="flash-answer" lang="${answerLang}">${esc(q.answer)}</span>` : '<span class="card-hint">Dotknij karty, aby zobaczyć tłumaczenie</span>'}
-  </button>
   <div class="session-actions flash-rating">${s.revealed || rating ? `
     <button class="btn secondary" data-action="flash-rate" data-status="incorrect" aria-pressed="${rating === 'incorrect'}">${rating === 'incorrect' ? '<span aria-hidden="true">✓</span>' : ''}Do powtórki</button>
     <button class="btn${rating ? ' secondary' : ''}" data-action="flash-rate" data-status="correct" aria-pressed="${rating === 'correct'}">${rating === 'correct' ? '<span aria-hidden="true">✓</span>' : ''}Umiem</button>
@@ -302,7 +301,7 @@ function renderFlashCard(s, q, promptLang, answerLang, ratedCount) {
   ${ratedCount === s.questions.length ? '<div class="session-actions"><button class="btn" data-action="flash-finish">Zobacz wynik</button></div>' : ''}`;
 }
 
-function renderSession() {
+function renderSession({ scrollToStart = false } = {}) {
   if (!session) return;
   const s = session;
   const total = s.questions.length;
@@ -325,6 +324,8 @@ function renderSession() {
   }
   app.innerHTML = `<section class="session-shell"><div class="session-top"><button class="back" style="margin-bottom:0" data-action="exit">‹ Wróć</button><span${isFlash ? ' id="flash-position"' : ''}>${s.index+1} / ${total}</span></div>${progressBar(progress,total,'session-progress')}<div class="session-title"><p class="eyebrow">${sessionNames[s.mode]}</p><h2>${esc(s.title)}</h2></div>${content}</section>`;
   if (s.mode === 'write' && !s.response) document.getElementById('writing-answer').focus();
+  if (scrollToStart) window.scrollTo(0,0);
+  if (isFlash) app.querySelector('.flash-next').scrollIntoView({ block: 'nearest' });
 }
 
 function renderFeedback(response, question) {
@@ -396,8 +397,7 @@ function restart() {
   if (s.mode === 'grammar') { startGrammar(s.grammarIndex); return; }
   const selected = shuffle(s.source).slice(0,s.length);
   session = { ...s, questions: selected.map(entry => createQuestion(entry,s.mode,s.dir,s.source)), index: 0, results: [], revealed: false, response: null };
-  renderSession();
-  window.scrollTo(0,0);
+  renderSession({ scrollToStart: true });
 }
 
 app.addEventListener('click', event => {
