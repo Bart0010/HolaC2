@@ -286,7 +286,11 @@ const sessionNames = { flash: 'Fiszki', quiz: 'Test wyboru', write: 'Przypomnij 
 
 function renderFlashCard(s, q, promptLang, answerLang, ratedCount) {
   const rating = s.results[s.index]?.status;
-  return `<button class="prompt-card flip" data-action="flip" aria-label="${s.revealed ? 'Ukryj tłumaczenie' : 'Pokaż tłumaczenie'}" aria-describedby="flash-position flash-prompt${s.revealed ? ' flash-answer' : ''}">
+  return `<div class="flash-navigation" role="group" aria-label="Nawigacja fiszek">
+    <button class="btn secondary" data-action="flash-prev" aria-keyshortcuts="ArrowLeft" ${s.index === 0 ? 'disabled' : ''}><span aria-hidden="true">←</span> Poprzednia</button>
+    <button class="btn secondary" data-action="flash-next" aria-keyshortcuts="ArrowRight" ${s.index === s.questions.length - 1 ? 'disabled' : ''}>Następna <span aria-hidden="true">→</span></button>
+  </div>
+  <button class="prompt-card flip" data-action="flip" aria-label="${s.revealed ? 'Ukryj tłumaczenie' : 'Pokaż tłumaczenie'}" aria-describedby="flash-position flash-prompt${s.revealed ? ' flash-answer' : ''}">
     <span class="card-tag">${promptLang === 'es' ? 'Hiszpański' : 'Polski'}</span>
     <span class="prompt-text" id="flash-prompt" lang="${promptLang}">${esc(q.prompt)}</span>
     ${s.revealed ? `<span class="answer-text" id="flash-answer" lang="${answerLang}">${esc(q.answer)}</span>` : '<span class="card-hint">Dotknij karty, aby zobaczyć tłumaczenie</span>'}
@@ -295,10 +299,6 @@ function renderFlashCard(s, q, promptLang, answerLang, ratedCount) {
     <button class="btn secondary" data-action="flash-rate" data-status="incorrect" aria-pressed="${rating === 'incorrect'}">${rating === 'incorrect' ? '<span aria-hidden="true">✓</span>' : ''}Do powtórki</button>
     <button class="btn${rating ? ' secondary' : ''}" data-action="flash-rate" data-status="correct" aria-pressed="${rating === 'correct'}">${rating === 'correct' ? '<span aria-hidden="true">✓</span>' : ''}Umiem</button>
   ` : '<button class="btn" data-action="flip">Pokaż odpowiedź</button>'}</div>
-  <div class="flash-navigation" role="group" aria-label="Nawigacja fiszek">
-    <button class="btn secondary" data-action="flash-prev" aria-keyshortcuts="ArrowLeft" ${s.index === 0 ? 'disabled' : ''}><span aria-hidden="true">←</span> Poprzednia</button>
-    <button class="btn secondary" data-action="flash-next" aria-keyshortcuts="ArrowRight" ${s.index === s.questions.length - 1 ? 'disabled' : ''}>Następna <span aria-hidden="true">→</span></button>
-  </div>
   ${ratedCount === s.questions.length ? '<div class="session-actions"><button class="btn" data-action="flash-finish">Zobacz wynik</button></div>' : ''}`;
 }
 
