@@ -284,26 +284,46 @@ function startGrammar(index) {
 
 const sessionNames = { flash: 'Fiszki', quiz: 'Test wyboru', write: 'Przypomnij i napisz', grammar: 'Ćwiczenia gramatyczne' };
 
+function renderFlashCard(s, q, promptLang, answerLang, ratedCount) {
+  const rating = s.results[s.index]?.status;
+  return `<button class="prompt-card flip" data-action="flip" aria-label="${s.revealed ? 'Ukryj tłumaczenie' : 'Pokaż tłumaczenie'}" aria-describedby="flash-position flash-prompt${s.revealed ? ' flash-answer' : ''}">
+    <span class="card-tag">${promptLang === 'es' ? 'Hiszpański' : 'Polski'}</span>
+    <span class="prompt-text" id="flash-prompt" lang="${promptLang}">${esc(q.prompt)}</span>
+    ${s.revealed ? `<span class="answer-text" id="flash-answer" lang="${answerLang}">${esc(q.answer)}</span>` : '<span class="card-hint">Dotknij karty, aby zobaczyć tłumaczenie</span>'}
+  </button>
+  <div class="session-actions flash-rating">${s.revealed || rating ? `
+    <button class="btn secondary" data-action="flash-rate" data-status="incorrect" aria-pressed="${rating === 'incorrect'}">${rating === 'incorrect' ? '<span aria-hidden="true">✓</span>' : ''}Do powtórki</button>
+    <button class="btn${rating ? ' secondary' : ''}" data-action="flash-rate" data-status="correct" aria-pressed="${rating === 'correct'}">${rating === 'correct' ? '<span aria-hidden="true">✓</span>' : ''}Umiem</button>
+  ` : '<button class="btn" data-action="flip">Pokaż odpowiedź</button>'}</div>
+  <div class="flash-navigation" role="group" aria-label="Nawigacja fiszek">
+    <button class="btn secondary" data-action="flash-prev" aria-keyshortcuts="ArrowLeft" ${s.index === 0 ? 'disabled' : ''}><span aria-hidden="true">←</span> Poprzednia</button>
+    <button class="btn secondary" data-action="flash-next" aria-keyshortcuts="ArrowRight" ${s.index === s.questions.length - 1 ? 'disabled' : ''}>Następna <span aria-hidden="true">→</span></button>
+  </div>
+  ${ratedCount === s.questions.length ? '<div class="session-actions"><button class="btn" data-action="flash-finish">Zobacz wynik</button></div>' : ''}`;
+}
+
 function renderSession() {
   if (!session) return;
   const s = session;
   const total = s.questions.length;
   if (s.index >= total) { renderResult(); return; }
   const q = s.questions[s.index];
+  const isFlash = s.mode === 'flash';
+  const progress = isFlash ? s.results.filter(Boolean).length : s.index;
   const feedback = s.response ? renderFeedback(s.response, q) : '';
   const next = s.response ? `<div class="session-actions"><button class="btn" data-action="next">${s.index === total - 1 ? 'Zobacz wynik' : 'Następne pytanie'}</button></div>` : '';
   const promptLang = s.dir === 'pl-es' ? 'pl' : 'es';
   const answerLang = promptLang === 'es' ? 'pl' : 'es';
   let content;
-  if (s.mode === 'flash') {
-    content = `<button class="prompt-card flip" data-action="flip" aria-label="${s.revealed ? 'Ukryj tłumaczenie' : 'Pokaż tłumaczenie'}"><span class="card-tag">${promptLang === 'es' ? 'Hiszpański' : 'Polski'}</span><span class="prompt-text" lang="${promptLang}">${esc(q.prompt)}</span>${s.revealed ? `<span class="answer-text" lang="${answerLang}">${esc(q.answer)}</span>` : '<span class="card-hint">Dotknij karty, aby zobaczyć tłumaczenie</span>'}</button><div class="session-actions">${s.revealed ? '<button class="btn secondary" data-action="flash-rate" data-status="incorrect">Do powtórki</button><button class="btn" data-action="flash-rate" data-status="correct">Umiem</button>' : '<button class="btn" data-action="flip">Pokaż odpowiedź</button>'}</div>`;
+  if (isFlash) {
+    content = renderFlashCard(s, q, promptLang, answerLang, progress);
   } else if (s.mode === 'write') {
     content = `<div class="prompt-card"><span class="card-tag">Przetłumacz na hiszpański</span><span class="prompt-text" lang="pl">${esc(q.prompt)}</span></div><form class="write-form" id="write-form"><input name="answer" id="writing-answer" aria-label="Odpowiedź po hiszpańsku" lang="es" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Wpisz po hiszpańsku…" required ${s.response ? `disabled value="${esc(s.response.input)}"` : ''}><button class="btn" type="submit" ${s.response ? 'disabled' : ''}>Sprawdź</button></form>${feedback}${next}`;
   } else {
     const questionMarkup = s.mode === 'grammar' ? `<p class="grammar-prompt">Wybierz najlepsze uzupełnienie lub odpowiedź.</p><p class="grammar-question" lang="es">${esc(q.prompt)}</p>` : `<div class="prompt-card"><span class="card-tag">${promptLang === 'es' ? 'Hiszpański' : 'Polski'}</span><span class="prompt-text" lang="${promptLang}">${esc(q.prompt)}</span></div>`;
     content = `${questionMarkup}<div class="options">${q.options.map((option,i) => `<button data-action="choose" data-index="${i}" class="option ${s.response && i === q.correctIndex ? 'correct' : ''} ${s.response && i === s.response.index && i !== q.correctIndex ? 'incorrect' : ''}" ${s.response ? 'disabled' : ''}><span class="option-index">${String.fromCharCode(65+i)}</span><span lang="${s.mode === 'grammar' ? 'es' : answerLang}">${esc(option)}</span></button>`).join('')}</div>${feedback}${next}`;
   }
-  app.innerHTML = `<section class="session-shell"><div class="session-top"><button class="back" style="margin-bottom:0" data-action="exit">‹ Wróć</button><span>${s.index+1} / ${total}</span></div>${progressBar(s.index,total,'session-progress')}<div class="session-title"><p class="eyebrow">${sessionNames[s.mode]}</p><h2>${esc(s.title)}</h2></div>${content}</section>`;
+  app.innerHTML = `<section class="session-shell"><div class="session-top"><button class="back" style="margin-bottom:0" data-action="exit">‹ Wróć</button><span${isFlash ? ' id="flash-position"' : ''}>${s.index+1} / ${total}</span></div>${progressBar(progress,total,'session-progress')}<div class="session-title"><p class="eyebrow">${sessionNames[s.mode]}</p><h2>${esc(s.title)}</h2></div>${content}</section>`;
   if (s.mode === 'write' && !s.response) document.getElementById('writing-answer').focus();
 }
 
@@ -335,6 +355,33 @@ function advance() {
   window.scrollTo(0,0);
 }
 
+function updateFlashCard(focusSelector) {
+  renderSession();
+  const control = focusSelector && app.querySelector(focusSelector);
+  (control || app.querySelector('.prompt-card')).focus({ preventScroll: true });
+}
+
+function moveFlashCard(offset) {
+  const s = session;
+  const index = s.index + offset;
+  if (index < 0 || index >= s.questions.length) return;
+  s.index = index;
+  s.revealed = Boolean(s.results[index]);
+  const action = document.activeElement.dataset.action;
+  updateFlashCard(action === 'flash-prev' || action === 'flash-next' ? `[data-action="${action}"]:enabled` : null);
+}
+
+function rateFlashCard(status) {
+  const s = session;
+  const previous = s.results[s.index];
+  if ((!s.revealed && !previous) || previous?.status === status) return;
+  const question = s.questions[s.index];
+  s.results[s.index] = { question, status };
+  markEntry(question.entry, status);
+  if (!previous && s.index < s.questions.length - 1 && !s.results[s.index + 1]) moveFlashCard(1);
+  else updateFlashCard(`[data-action="flash-rate"][data-status="${status}"]`);
+}
+
 function renderResult() {
   const s = session;
   const correct = s.results.filter(result => result.status === 'correct').length;
@@ -360,15 +407,15 @@ app.addEventListener('click', event => {
     case 'start': startSession(button.dataset.mode); break;
     case 'start-grammar': startGrammar(Number(button.dataset.index)); break;
     case 'toggle-known': toggleKnown(button.dataset.id); break;
-    case 'flip': if (session?.mode === 'flash') { session.revealed = !session.revealed; renderSession(); } break;
-    case 'flash-rate':
-      if (session?.mode === 'flash' && session.revealed) {
-        const question = session.questions[session.index];
-        const status = button.dataset.status;
-        session.results.push({ question, status });
-        markEntry(question.entry,status);
-        advance();
-      }
+    case 'flip': session.revealed = !session.revealed; updateFlashCard(); break;
+    case 'flash-prev': moveFlashCard(-1); break;
+    case 'flash-next': moveFlashCard(1); break;
+    case 'flash-rate': rateFlashCard(button.dataset.status); break;
+    case 'flash-finish':
+      session.index = session.questions.length;
+      renderSession();
+      app.focus();
+      window.scrollTo(0,0);
       break;
     case 'choose':
       if (session && !session.response) {
@@ -381,6 +428,15 @@ app.addEventListener('click', event => {
     case 'exit': render(); break;
     case 'restart': restart(); break;
   }
+});
+
+document.addEventListener('keydown', event => {
+  if (session?.mode !== 'flash' || session.index >= session.questions.length || event.defaultPrevented) return;
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing) return;
+  if (event.target.closest?.('input, select, textarea') || event.target.isContentEditable) return;
+  event.preventDefault();
+  moveFlashCard(event.key === 'ArrowLeft' ? -1 : 1);
 });
 
 app.addEventListener('submit', event => {
